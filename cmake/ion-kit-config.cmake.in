@@ -1,0 +1,28 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+
+# The ion-kit package ships the Halide shared library and headers it was built
+# against. Prefer them so that ion-kit and the application share the same
+# Halide; fall back to a separately installed Halide otherwise. To use another
+# Halide on purpose, call find_package(Halide) before find_package(ion-kit).
+if(NOT TARGET Halide::Halide)
+    find_library(ION_KIT_HALIDE_LIBRARY
+        NAMES Halide
+        PATHS "${PACKAGE_PREFIX_DIR}/lib"
+        NO_DEFAULT_PATH)
+    if(ION_KIT_HALIDE_LIBRARY AND EXISTS "${PACKAGE_PREFIX_DIR}/include/Halide.h")
+        add_library(Halide::Halide UNKNOWN IMPORTED)
+        set_target_properties(Halide::Halide PROPERTIES
+            IMPORTED_LOCATION "${ION_KIT_HALIDE_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/include"
+            INTERFACE_COMPILE_FEATURES cxx_std_17)
+    else()
+        find_dependency(Halide COMPONENTS shared)
+    endif()
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/ion-kit-targets.cmake")
+
+check_required_components(ion-kit)

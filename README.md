@@ -90,6 +90,16 @@ $ c++ -std=c++17 -fno-rtti main.cc -o main -I ${ION_KIT_PATH}/include -L ${ION_K
 42 42 42 42
 ```
 
+### Using ion-kit from CMake
+The package installs a CMake config file, so it can be found with `find_package`:
+
+```cmake
+find_package(ion-kit REQUIRED)
+target_link_libraries(main PRIVATE ion-kit::ion-core)
+```
+
+Pass `-D CMAKE_PREFIX_PATH=${ION_KIT_PATH}` (or `-D ion-kit_DIR=${ION_KIT_PATH}/lib/cmake/ion-kit`) when configuring. The `ion-kit::ion-bb` target is also available for applications that link the building blocks directly.
+
 ## Build
 Please follow the instructions provided for your preferred platform.
 * [Linux](BUILD-Linux.md)
