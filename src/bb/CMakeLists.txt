@@ -34,9 +34,33 @@ foreach(BB_NAME IN LISTS BB_NAMES)
 endforeach()
 
 add_library(ion-bb SHARED bb.cc ${ION_BB_SRCS})
-target_include_directories(ion-bb PUBLIC ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR} ${ION_BB_INCLUDE_DIRS})
-target_link_directories(ion-bb PUBLIC ${ION_BB_LINK_DIRS})
-target_link_libraries(ion-bb PUBLIC ion-core ${ION_BB_LIBRARIES})
+# Usage requirements of the third-party libraries used by building blocks are
+# only propagated inside this build tree. The installed ion-bb is a shared
+# library whose headers are not installed, so consumers of the exported
+# ion-kit::ion-bb target only need to link against it.
+target_include_directories(ion-bb PUBLIC
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include;${PROJECT_SOURCE_DIR}/src;${CMAKE_CURRENT_SOURCE_DIR};${ION_BB_INCLUDE_DIRS}>"
+    $<INSTALL_INTERFACE:include>)
+target_link_directories(ion-bb PUBLIC "$<BUILD_INTERFACE:${ION_BB_LINK_DIRS}>")
+target_link_libraries(ion-bb PUBLIC ion-core)
+set(LIB_CONFIG_COND "")
+foreach(LIB IN LISTS ION_BB_LIBRARIES)
+    # Translate debug/optimized/general keywords (e.g. from Find modules) into
+    # generator expressions, as they cannot be nested in $<BUILD_INTERFACE>.
+    if(LIB STREQUAL "debug")
+        set(LIB_CONFIG_COND "$<CONFIG:Debug>")
+    elseif(LIB STREQUAL "optimized")
+        set(LIB_CONFIG_COND "$<NOT:$<CONFIG:Debug>>")
+    elseif(LIB STREQUAL "general")
+        set(LIB_CONFIG_COND "")
+    else()
+        if(LIB_CONFIG_COND)
+            set(LIB "$<${LIB_CONFIG_COND}:${LIB}>")
+        endif()
+        target_link_libraries(ion-bb PUBLIC "$<BUILD_INTERFACE:${LIB}>")
+        set(LIB_CONFIG_COND "")
+    endif()
+endforeach()
 if(UNIX)
     # target_compile_options(ion-bb PUBLIC -fno-rtti)  # For Halide::Generator
     if(NOT APPLE)
@@ -49,9 +73,8 @@ endif()
 #
 # Install
 #
-if (UNIX)
-    install(TARGETS ion-bb DESTINATION lib)
-else()
-    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/$<$<CONFIG:Release>:Release>$<$<CONFIG:Debug>:Debug>/ion-bb.dll DESTINATION bin)
-    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/$<$<CONFIG:Release>:Release>$<$<CONFIG:Debug>:Debug>/ion-bb.lib DESTINATION lib)
-endif()
+install(TARGETS ion-bb
+    EXPORT ion-kit-targets
+    RUNTIME DESTINATION bin
+    LIBRARY DESTINATION lib
+    ARCHIVE DESTINATION lib)

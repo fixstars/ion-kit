@@ -61,7 +61,10 @@ endif()
 #
 file(GLOB ION_CORE_SRC LIST_DIRECTORIES false ${PROJECT_SOURCE_DIR}/src/*)
 add_library(ion-core SHARED ${ION_CORE_SRC})
-target_include_directories(ion-core PUBLIC ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src)
+target_include_directories(ion-core PUBLIC
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
+    $<INSTALL_INTERFACE:include>)
 target_link_libraries(ion-core PUBLIC Halide::Halide Threads::Threads ${CMAKE_DL_LIBS} )
 
 # NOTE: This should be gone when ion::PortMap is removed
@@ -126,14 +129,43 @@ endif()
 #
 # Install
 #
-if (UNIX)
-    install(TARGETS ion-core DESTINATION lib)
-else()
-    install(FILES ${CMAKE_BINARY_DIR}/$<$<CONFIG:Release>:Release>$<$<CONFIG:Debug>:Debug>/ion-core.dll DESTINATION bin)
-    install(FILES ${CMAKE_BINARY_DIR}/$<$<CONFIG:Release>:Release>$<$<CONFIG:Debug>:Debug>/ion-core.lib DESTINATION lib)
-endif()
+install(TARGETS ion-core
+    EXPORT ion-kit-targets
+    RUNTIME DESTINATION bin
+    LIBRARY DESTINATION lib
+    ARCHIVE DESTINATION lib)
 
 install(DIRECTORY include DESTINATION .)
+
+#
+# CMake package config, so that consumers can use find_package(ion-kit)
+#
+include(CMakePackageConfigHelpers)
+set(ION_KIT_CMAKE_INSTALL_DIR lib/cmake/ion-kit)
+
+install(EXPORT ion-kit-targets
+    NAMESPACE ion-kit::
+    FILE ion-kit-targets.cmake
+    DESTINATION ${ION_KIT_CMAKE_INSTALL_DIR})
+
+configure_package_config_file(
+    ${PROJECT_SOURCE_DIR}/cmake/ion-kit-config.cmake.in
+    ${CMAKE_BINARY_DIR}/ion-kit-config.cmake
+    INSTALL_DESTINATION ${ION_KIT_CMAKE_INSTALL_DIR})
+install(FILES ${CMAKE_BINARY_DIR}/ion-kit-config.cmake
+    DESTINATION ${ION_KIT_CMAKE_INSTALL_DIR})
+
+# The version comes from `git describe` (e.g. "3.2.8" or "3.2.8-3-gabcdef"),
+# so only take the leading MAJOR.MINOR.PATCH part.
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" ION_KIT_PACKAGE_VERSION "${ION_KIT_VERSION}")
+if(ION_KIT_PACKAGE_VERSION)
+    write_basic_package_version_file(
+        ${CMAKE_BINARY_DIR}/ion-kit-config-version.cmake
+        VERSION ${ION_KIT_PACKAGE_VERSION}
+        COMPATIBILITY SameMajorVersion)
+    install(FILES ${CMAKE_BINARY_DIR}/ion-kit-config-version.cmake
+        DESTINATION ${ION_KIT_CMAKE_INSTALL_DIR})
+endif()
 install(FILES
     ${CMAKE_BINARY_DIR}/VERSION
     DESTINATION .)
